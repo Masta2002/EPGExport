@@ -17,7 +17,7 @@ class EPGExportAbout(Screen, HelpableScreen):
 	skin = f"""
 	<screen name="EPGExportAbout" position="center,center" size="760,426" resolution="1280,720" flags="wfNoBorder" backgroundColor="#00101a26">
 		<eLabel position="20,76" size="720,288" backgroundColor="#001c2a3a" cornerRadius="8" zPosition="0" />
-		<ePixmap pixmap="{join(PLUGINPATH, "epgexport.png")}" position="24,19" size="100,40" alphatest="blend" scale="1" zPosition="2" />
+		<ePixmap pixmap="{join(PLUGINPATH, "plugin.png")}" position="24,19" size="100,40" alphatest="blend" scale="1" zPosition="2" />
 		<widget name="title" position="140,16" size="596,46" font="Regular;30" foregroundColor="#00ffffff" backgroundColor="#00101a26" valign="center" noWrap="1" transparent="1" zPosition="2" />
 		<widget name="names" position="40,90" size="216,260" font="Regular;21" foregroundColor="#0090a4b8" backgroundColor="#001c2a3a" noWrap="1" transparent="1" zPosition="2" />
 		<widget name="values" position="264,90" size="460,260" font="Regular;21" foregroundColor="#00ffffff" backgroundColor="#001c2a3a" noWrap="1" transparent="1" zPosition="2" />

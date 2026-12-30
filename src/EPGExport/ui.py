@@ -41,7 +41,7 @@ class EPGExportSetup(Setup):
 		if not epgExporter.isAvailable(config.plugins.epgexport.epgexport.value):
 			return _("The storage device is not mounted")
 		if config.plugins.epgexport.channelid.value == "xml" and not epgExporter.getCustomFile():
-			return _("Custom (%s)") % f"custom.channels.xml: {_('not found')}\n{epgExporter.CUSTOM_FILE}"
+			return "%s: %s" % (epgExporter.CUSTOM_FILE, _("not found"))
 		return ""
 
 	def keySave(self):

@@ -1,23 +1,23 @@
+from contextlib import suppress
 from datetime import datetime
-from errno import ENODEV
-from gzip import compress as gzipCompress, open as gzipOpen
-from lzma import compress as lzmaCompress, open as lzmaOpen
+from gzip import open as gzipOpen
+from io import BytesIO
+from lzma import open as lzmaOpen
 from os import makedirs, readlink, remove, replace, rmdir, symlink
 from os.path import basename, exists, getmtime, isdir, islink, join, realpath
 from re import compile as reCompile
-from shutil import copyfile
+from shutil import copyfile, copyfileobj
 from time import gmtime, localtime, mktime, monotonic, strftime, time
 from traceback import print_exc
 from xml.etree.ElementTree import ParseError, parse
 from xml.sax.saxutils import escape, quoteattr
-
 from twisted.internet.threads import deferToThread
 
 from enigma import eEPGCache, eServiceCenter, eServiceReference, eTimer
 
+from ServiceReference import ServiceReference
 from Components.config import config, configfile
 from Components.Renderer.Picon import getPiconName
-from ServiceReference import ServiceReference
 from Tools.Alternatives import getAlternativeChannels
 from Tools.Directories import SCOPE_CONFIG, SCOPE_SYSETC, resolveFilename
 
@@ -38,6 +38,7 @@ class EPGExporter:
 	CUSTOM_FILE = join(resolveFilename(SCOPE_CONFIG), "epgexport.custom.channels.xml")  # Survives a change of the folder and a restart.
 	IMPORT_FOLDER = join(resolveFilename(SCOPE_SYSETC), "epgimport")  # EPGImport only reads its sources from here.
 	SOURCES = "epgexport.sources.xml"
+	CHUNK_SIZE = 262144  # Bytes that are collected before they are written.
 	STEP_TIME = 0.03  # Seconds of work until the GUI gets its turn again.
 	MIN_AGE = 60  # A client loads channels and programs one after the other: one export is enough for both.
 
@@ -70,7 +71,7 @@ class EPGExporter:
 		target = config.plugins.epgexport.epgexport.value
 		folder = self.getFolder()
 		if not self.isAvailable(target):
-			raise OSError(ENODEV, _("The storage device is not mounted"), folder)
+			raise OSError(_("The storage device is not mounted"))
 		if target == "etc":
 			if islink(self.LINK):
 				remove(self.LINK)
@@ -96,37 +97,37 @@ class EPGExporter:
 			if exists(join(folder, name)):
 				remove(join(folder, name))
 		for name in (join(folder, "epgimport"), join(folder, "epgload"), folder):
-			try:
+			with suppress(OSError):  # Not there or not empty.
 				rmdir(name)
-			except OSError:
-				pass  # Not there or not empty.
 
 	def getCustomFile(self):
 		return next((x for x in (join(self.getFolder(), self.CUSTOM), self.CUSTOM_FILE) if exists(x)), None)
 
-	def openFile(self, path, compression, mode):
+	def openFile(self, file, compression, mode):
 		if compression == "xz":  # The highest levels need more memory than small boxes have.
-			return lzmaOpen(path, mode, preset=1) if "w" in mode else lzmaOpen(path, mode)
-		return gzipOpen(path, mode) if compression == "gz" else open(path, mode)
+			return lzmaOpen(file, mode, preset=1) if "w" in mode else lzmaOpen(file, mode)
+		return gzipOpen(file, mode) if compression == "gz" else open(file, mode)
+
+	def getStoredFile(self, name):
+		# There is only one of the formats. Not necessarily that of the settings, they can have been changed since then.
+		folder = self.getFolder()
+		return next(((join(folder, f"{name}{y}"), x) for x, y in self.SUFFIXES.items() if exists(join(folder, f"{name}{y}"))), (None, None))
 
 	def isFresh(self):
-		path = join(self.getFolder(), f"{self.PROGRAMS}{self.SUFFIXES[config.plugins.epgexport.compression.value]}")
+		path = self.getStoredFile(self.PROGRAMS)[0]
 		maxAge = max(self.MIN_AGE, int(config.plugins.epgexport.reload.value) * 3600)
-		return not self.outdated and exists(path) and 0 <= time() - getmtime(path) <= maxAge
+		return not self.running and not self.outdated and bool(path) and 0 <= time() - getmtime(path) <= maxAge
 
-	def readFile(self, name, compression):
-		# Called in a thread. The file is there in one format, others are made from it.
-		stored = config.plugins.epgexport.compression.value
-		path = join(self.getFolder(), f"{name}{self.SUFFIXES[stored]}")
-		if stored == compression:
-			with open(path, "rb") as file:
-				return file.read()
-		with self.openFile(path, stored, "rb") as file:
-			data = file.read()
-		if compression == "xz":
-			return lzmaCompress(data, preset=1)
-		if compression == "gz":
-			return gzipCompress(data)
+	def convertFile(self, path, stored, compression):
+		# Called in a thread, for clients that ask for another format than the stored one.
+		with self.openFile(path, stored, "rb") as source:
+			if compression == "none":
+				data = source.read()
+			else:
+				target = BytesIO()
+				with self.openFile(target, compression, "wb") as file:
+					copyfileobj(source, file)
+				data = target.getvalue()
 		return data
 
 	# Bouquets and services
@@ -166,7 +167,7 @@ class EPGExporter:
 		selected = self.getSelection(bouquets)
 		pending = [x[2] for x in reversed(bouquets) if x[0] in selected]
 		visited = set()
-		services = {}  # A service can be in several bouquets, the key is its reference.
+		references = set()  # A service can be in several bouquets.
 		while pending:
 			bouquet = pending.pop()
 			name = self.getBouquetFile(bouquet)
@@ -179,10 +180,10 @@ class EPGExporter:
 					subBouquets.append(service)
 				elif not service.flags & eServiceReference.isMarker:
 					entry = self.getService(service)
-					if entry:
-						services.setdefault(entry[0], entry)
+					if entry and entry[0] not in references:
+						references.add(entry[0])
+						yield entry
 			pending.extend(reversed(subBouquets))
-		return list(services.values())
 
 	def getService(self, service):
 		reference = service.toString()
@@ -306,13 +307,15 @@ class EPGExporter:
 	def work(self):
 		end = monotonic() + self.STEP_TIME
 		try:
-			while monotonic() < end:
-				next(self.steps)
-			self.timer.start(10, True)
+			job = None
+			while job is None and monotonic() < end:
+				job = next(self.steps)
+			if job:
+				deferToThread(*job).addCallbacks(lambda x: self.timer.start(0, True), lambda x: self.finish(x.getErrorMessage()))
+			else:
+				self.timer.start(10, True)
 		except StopIteration as result:
-			folder, files, channels, events = result.value
-			deferred = deferToThread(self.writeFiles, folder, files, config.plugins.epgexport.compression.value)
-			deferred.addCallbacks(lambda x: self.finish("", channels, events), lambda x: self.finish(x.getErrorMessage()))
+			self.finish("", *result.value)
 		except (OSError, ParseError) as error:
 			self.finish(str(error))
 		except Exception as error:  # One faulty entry must not end in a crash of enigma2.
@@ -320,68 +323,96 @@ class EPGExporter:
 			self.finish(f"{error.__class__.__name__}: {error}")
 
 	def collect(self):
+		"""Every yield gives the GUI its turn. With a function and its arguments they are first called in a thread."""
 		folder = self.prepareFolder()
+		compression = config.plugins.epgexport.compression.value
 		language = config.osd.language.value.split("_")[0].lower()
+		files = {}
+		try:
+			for name in (self.CHANNELS, self.PROGRAMS):
+				files[name] = self.openFile(join(folder, f"{name}.tmp"), compression, "wb")
+			channels = yield from self.collectChannels(files, language)
+			eventCount = yield from self.collectPrograms(files[self.PROGRAMS], channels, language)
+			yield self.completeFiles, folder, files, compression
+		finally:
+			self.discardFiles(folder, files)
+		return len({x[1] for x in channels}), eventCount
+
+	def collectChannels(self, files, language):
 		customIds = self.loadCustomIds()
-		services = self.getServices()
-		if not services:
-			raise OSError(_("No channels found in the selected bouquets"))
-		yield
-		epgCache = eEPGCache.getInstance()
-		outdatedDays = int(config.plugins.epgexport.outdated.value)
-		start = int(time()) - outdatedDays * 86400
-		minutes = (outdatedDays + int(config.plugins.epgexport.days.value)) * 1440
-		header = b'<?xml version="1.0" encoding="UTF-8"?>\n'
-		mappings = [header, b"<channels>\n"]
-		channels = [header, f'<tv generator-info-name="EPGExport {__version__}" generator-info-url="https://github.com/oe-alliance-plugins/EPGExport">\n'.encode()]
-		programs = []
+		header = '<?xml version="1.0" encoding="UTF-8"?>\n'
+		mappings = [header, "<channels>\n"]
+		names = [header, f'<tv generator-info-name="EPGExport {__version__}" generator-info-url="https://github.com/oe-alliance-plugins/EPGExport">\n']
 		knownIds = set()
-		idsWithEvents = set()
-		eventCount = 0
-		for index, (reference, name, service) in enumerate(services, 1):
+		channels = []
+		for reference, name, service in self.getServices():
 			channelId = self.getChannelId(reference, name, service, language, customIds)
-			mappings.append(f"<channel id={quoteattr(channelId)}>{escape(reference)}</channel>\n".encode())
+			channels.append((reference, channelId))
+			mappings.append(f"<channel id={quoteattr(channelId)}>{escape(reference)}</channel>\n")
 			if channelId not in knownIds:
 				knownIds.add(channelId)
 				picon = self.getPiconUrl(reference)
 				icon = f"<icon src={quoteattr(picon)} />\n" if picon else ""
-				channels.append(f'<channel id={quoteattr(channelId)}>\n<display-name lang="{language}">{escape(name)}</display-name>\n{icon}</channel>\n'.encode())
+				names.append(f'<channel id={quoteattr(channelId)}>\n<display-name lang="{language}">{escape(name)}</display-name>\n{icon}</channel>\n')
+			yield
+		if not channels:
+			raise OSError(_("No channels found in the selected bouquets"))
+		mappings.append("</channels>\n")
+		yield files[self.CHANNELS].write, "".join(mappings).encode()
+		yield files[self.PROGRAMS].write, "".join(names).encode()
+		return channels
+
+	def collectPrograms(self, file, channels, language):
+		epgCache = eEPGCache.getInstance()
+		outdatedDays = int(config.plugins.epgexport.outdated.value)
+		start = int(time()) - outdatedDays * 86400
+		minutes = (outdatedDays + int(config.plugins.epgexport.days.value)) * 1440
+		idsWithEvents = set()
+		eventCount = 0
+		data = bytearray()
+		for index, (reference, channelId) in enumerate(channels, 1):
 			if channelId not in idsWithEvents:  # Several services with the same ID: one of them is enough.
 				events = [self.getEventXml(x, channelId, language) for x in epgCache.lookupEvent(["BDTSE", (reference, 0, start, minutes)]) or []]
 				events = [x for x in events if x]
 				if events:
 					idsWithEvents.add(channelId)
 					eventCount += len(events)
-					programs.append("".join(events).encode())
+					data += "".join(events).encode()
 			if self.progress:
-				self.progress(index, len(services))
-			yield
-		return folder, ((self.CHANNELS, mappings + [b"</channels>\n"]), (self.PROGRAMS, channels + programs + [b"</tv>\n"])), len(knownIds), eventCount
+				self.progress(index, len(channels))
+			if len(data) >= self.CHUNK_SIZE:  # Never hold the whole EPG in the memory.
+				yield file.write, data
+				data = bytearray()
+			else:
+				yield
+		yield file.write, data + b"</tv>\n"
+		return eventCount
 
-	def writeFiles(self, folder, files, compression):
-		for name, parts in files:
-			path = join(folder, f"{name}{self.SUFFIXES[compression]}")
-			temporary = f"{path}.tmp"
-			try:
-				with self.openFile(temporary, compression, "wb") as file:
-					for part in parts:
-						file.write(part)
-				replace(temporary, path)  # A client never gets half a file.
-			except OSError:
-				if exists(temporary):
-					remove(temporary)
-				raise
-			for suffix in self.SUFFIXES.values():
-				other = join(folder, f"{name}{suffix}")
-				if other != path and exists(other):
-					remove(other)
+	def completeFiles(self, folder, files, compression):
+		for name, file in files.items():
+			file.close()
+			replace(join(folder, f"{name}.tmp"), join(folder, f"{name}{self.SUFFIXES[compression]}"))  # A client never gets half a file.
+			for path in [join(folder, f"{name}{y}") for x, y in self.SUFFIXES.items() if x != compression]:
+				if exists(path):
+					remove(path)
 		with open(join(folder, self.LAST_UPDATE), "w", encoding="utf-8") as file:
 			file.write(f"{datetime.now():%Y-%m-%d %H:%M:%S}\n")
 
+	def discardFiles(self, folder, files):
+		# After an error. When all went well the files are already closed and renamed.
+		for name, file in files.items():
+			with suppress(OSError):  # A full storage device also fails here.
+				file.close()
+			with suppress(OSError):
+				remove(join(folder, f"{name}.tmp"))
+
 	def finish(self, error, channels=0, events=0):
 		print(f"[EPGExport] {f'Error: {error}' if error else f'{channels} channels, {events} events exported to {self.getFolder()}'}")
-		self.running = False
+		self.steps.close()  # Removes unfinished files.
 		self.steps = None
+		self.running = False
+		if error:
+			self.outdated = True  # An older file does not become the current one by this.
 		self.progress = None
 		callbacks, self.callbacks = self.callbacks, []
 		for callback in callbacks:

@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: \n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-30 18:22+0100\n"
+"POT-Creation-Date: 2026-12-30 18:33+0100\n"
 "PO-Revision-Date: 2024-01-06 17:57+0100\n"
 "Last-Translator: Snoete <snoete via GitHub.com>\n"
 "Language-Team: \n"
@@ -173,6 +173,10 @@ msgid "Thanks to"
 msgstr ""
 
 msgid "The storage device is not mounted"
+msgstr ""
+
+#, python-format
+msgid "The web interface cannot be started on port %d."
 msgstr ""
 
 msgid "Time of the first export, the others follow at the chosen interval."
