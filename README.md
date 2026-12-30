@@ -18,6 +18,8 @@ Exports the EPG of the box as XMLTV files
 - **Export:** writes the EPG of the selected bouquets as XMLTV files, plain or compressed (xz, gz)
 - **Timer:** repeats the export automatically
 - **Web interface:** serves the files on its own port, for example for EPGImport on other receivers, Plex or Kodi
+  - `http://<box>:4444/` lists all addresses, `/export` starts an export
+- **IPTV:** channels of the bouquets with an EPG on the box can be exported as well
 - **Channel IDs:** several formats, or your own `custom.channels.xml`
 
 Package: `enigma2-plugin-extensions-epgexport`
