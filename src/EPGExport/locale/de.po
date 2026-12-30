@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: \n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-30 18:33+0100\n"
+"POT-Creation-Date: 2026-12-30 19:45+0100\n"
 "PO-Revision-Date: 2023-11-25 14:40+0100\n"
 "Last-Translator: Mr.Servo <mrservo via GitHub.com>\n"
 "Language-Team: \n"
@@ -24,8 +24,8 @@ msgstr "%d Kanäle mit %d Sendungen wurden exportiert."
 msgid "About EPG Export"
 msgstr "Über EPG Export"
 
-msgid "Address of the box with the export. With it the files get links to the picons and EPGImport on this box gets the export as a source."
-msgstr "Adresse der Box mit dem Export. Damit enthalten die Dateien Links zu den Picons, und EPGImport auf dieser Box bekommt den Export als Quelle."
+msgid "Address of the box with the export, for links to the picons and as a source for EPGImport on this box."
+msgstr "Adresse der Box mit dem Export, für Links zu den Picons und als Quelle für EPGImport auf dieser Box."
 
 msgid "All/None"
 msgstr "Alle/Keine"
@@ -103,9 +103,6 @@ msgstr "Für wie viele Tage im Voraus das EPG exportiert wird."
 msgid "How many past days are exported as well, as far as the box still has them."
 msgstr "Wie viele vergangene Tage mit exportiert werden, soweit die Box sie noch hat."
 
-msgid "How the channels are named in the files. The choices show an example. For your own names copy custom.channels.xml to the destination directory or to /etc/enigma2/epgexport.custom.channels.xml."
-msgstr "Wie die Kanäle in den Dateien heißen. Die Auswahl zeigt ein Beispiel. Für eigene Namen custom.channels.xml in das Zielverzeichnis oder nach /etc/enigma2/epgexport.custom.channels.xml kopieren."
-
 msgid "INFO"
 msgstr "INFO"
 
@@ -124,14 +121,17 @@ msgstr "Lizenz"
 msgid "Name of the box with the export in the home network."
 msgstr "Name der Box mit dem Export im Heimnetz."
 
+msgid "Name of the channels in the files, as an example. File for your own names: /etc/enigma2/epgexport.custom.channels.xml"
+msgstr "Name der Kanäle in den Dateien, als Beispiel. Datei für eigene Namen: /etc/enigma2/epgexport.custom.channels.xml"
+
 msgid "No channels found in the selected bouquets"
 msgstr "In den ausgewählten Bouquets wurden keine Kanäle gefunden"
 
 msgid "Number"
 msgstr "Nummer"
 
-msgid "Offers the files in the home network, for example for EPGImport, Plex or Kodi. There is no password. Its start page lists all addresses."
-msgstr "Bietet die Dateien im Heimnetz an, zum Beispiel für EPGImport, Plex oder Kodi. Es gibt kein Passwort. Die Startseite zeigt alle Adressen."
+msgid "Offers the files in the home network without a password, for example for EPGImport, Plex or Kodi."
+msgstr "Bietet die Dateien im Heimnetz ohne Passwort an, zum Beispiel für EPGImport, Plex oder Kodi."
 
 msgid "Port of the web interface, for example http://192.168.0.100:4444/."
 msgstr "Port der Weboberfläche, zum Beispiel http://192.168.0.100:4444/."
@@ -182,8 +182,8 @@ msgstr "Die Weboberfläche kann auf Port %d nicht gestartet werden."
 msgid "Time of the first export, the others follow at the chosen interval."
 msgstr "Uhrzeit des ersten Exports, die weiteren folgen im gewählten Abstand."
 
-msgid "Up to this age the web interface sends the existing files. After that they are exported again on request."
-msgstr "Bis zu diesem Alter liefert die Weboberfläche die vorhandenen Dateien. Danach werden sie bei einer Anfrage neu exportiert."
+msgid "Up to this age the existing files are sent, after that they are exported again."
+msgstr "Bis zu diesem Alter werden vorhandene Dateien gesendet, danach wird neu exportiert."
 
 msgid "Version"
 msgstr "Version"

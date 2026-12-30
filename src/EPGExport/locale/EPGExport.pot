@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: EPGExport\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-30 18:33+0100\n"
+"POT-Creation-Date: 2026-12-30 19:45+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -24,7 +24,7 @@ msgstr ""
 msgid "About EPG Export"
 msgstr ""
 
-msgid "Address of the box with the export. With it the files get links to the picons and EPGImport on this box gets the export as a source."
+msgid "Address of the box with the export, for links to the picons and as a source for EPGImport on this box."
 msgstr ""
 
 msgid "All/None"
@@ -103,9 +103,6 @@ msgstr ""
 msgid "How many past days are exported as well, as far as the box still has them."
 msgstr ""
 
-msgid "How the channels are named in the files. The choices show an example. For your own names copy custom.channels.xml to the destination directory or to /etc/enigma2/epgexport.custom.channels.xml."
-msgstr ""
-
 msgid "INFO"
 msgstr ""
 
@@ -124,13 +121,16 @@ msgstr ""
 msgid "Name of the box with the export in the home network."
 msgstr ""
 
+msgid "Name of the channels in the files, as an example. File for your own names: /etc/enigma2/epgexport.custom.channels.xml"
+msgstr ""
+
 msgid "No channels found in the selected bouquets"
 msgstr ""
 
 msgid "Number"
 msgstr ""
 
-msgid "Offers the files in the home network, for example for EPGImport, Plex or Kodi. There is no password. Its start page lists all addresses."
+msgid "Offers the files in the home network without a password, for example for EPGImport, Plex or Kodi."
 msgstr ""
 
 msgid "Port of the web interface, for example http://192.168.0.100:4444/."
@@ -182,7 +182,7 @@ msgstr ""
 msgid "Time of the first export, the others follow at the chosen interval."
 msgstr ""
 
-msgid "Up to this age the web interface sends the existing files. After that they are exported again on request."
+msgid "Up to this age the existing files are sent, after that they are exported again."
 msgstr ""
 
 msgid "Version"

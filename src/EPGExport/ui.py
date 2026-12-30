@@ -100,6 +100,7 @@ class EPGExportBouquets(Setup):
 		selected = epgExporter.getSelection(bouquets)
 		self.entries = [(x[0], getConfigListEntry(x[1] or x[0], NoSave(ConfigYesNo(default=x[0] in selected)), _("Export the EPG of the channels in this bouquet."))) for x in bouquets]
 		Setup.__init__(self, session, None)
+		self.setImage("EPGExport", "setup")  # Setup only does this with a setup.xml.
 		self["key_yellow"] = StaticText(_("All/None"))
 		self["selectionActions"] = HelpableActionMap(self, ["ColorActions"], {
 			"yellow": (self.toggleAll, _("Select all bouquets or none"))

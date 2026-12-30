@@ -240,24 +240,26 @@ class EPGExporter:
 		if not picon:
 			return ""
 		if config.plugins.epgexport.webinterface.value:
-			return f"http://{self.getHost()}:{config.plugins.epgexport.port.value}/picon/{reference.rstrip(':').replace(':', '_')}.png"
+			return f"http://{self.getAddress()}/picon/{reference.rstrip(':').replace(':', '_')}.png"
 		return f"http://{self.getHost()}/picon/{basename(picon)}"  # OpenWebif
 
-	def getSources(self, host):
+	def getAddress(self):
+		return f"{self.getHost()}:{config.plugins.epgexport.port.value}"
+
+	def getSources(self, address):
 		suffix = self.SUFFIXES[config.plugins.epgexport.compression.value]
-		address = f"http://{host}:{config.plugins.epgexport.port.value}"
 		channels = f"{self.CHANNELS}{suffix}"
 		return f"""<?xml version="1.0" encoding="utf-8"?>
 <sources>
 	<mappings>
 		<channel name="{channels}">
-			<url>{escape(f"{address}/{channels}")}</url>
+			<url>{escape(f"http://{address}/{channels}")}</url>
 		</channel>
 	</mappings>
 	<sourcecat sourcecatname="EPG Export XMLTV">
 		<source type="gen_xmltv" nocheck="1" channels="{channels}">
-			<description>EPG Export {escape(host)}</description>
-			<url>{escape(f"{address}/{self.PROGRAMS}{suffix}")}</url>
+			<description>EPG Export {escape(address)}</description>
+			<url>{escape(f"http://{address}/{self.PROGRAMS}{suffix}")}</url>
 		</source>
 	</sourcecat>
 </sources>
@@ -270,7 +272,7 @@ class EPGExporter:
 				remove(path)
 		elif isdir(self.IMPORT_FOLDER):  # Only there with EPGImport.
 			with open(path, "w", encoding="utf-8") as file:
-				file.write(self.getSources(self.getHost()))
+				file.write(self.getSources(self.getAddress()))
 
 	def getEventXml(self, event, channelId, language):
 		start, duration, title, shortText, longText = event

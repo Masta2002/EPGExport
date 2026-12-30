@@ -87,7 +87,7 @@ class Sources(Resource):
 
 	def render_GET(self, request):  # With the address that the client itself has used.
 		request.setHeader("Content-Type", "application/xml; charset=utf-8")
-		return epgExporter.getSources(request.getRequestHostname().decode("ascii", "ignore")).encode()
+		return epgExporter.getSources(request.getHeader("host") or epgExporter.getAddress()).encode()
 
 
 class Picons(Resource):
